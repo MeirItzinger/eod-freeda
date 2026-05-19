@@ -14,6 +14,7 @@
  * Usage:
  *   node scripts/push-env.mjs preview
  *   node scripts/push-env.mjs preview production development
+ *   node scripts/push-env.mjs --project=eod-freeda-nhri production preview development
  */
 
 import { readFile } from 'node:fs/promises';
@@ -24,10 +25,14 @@ const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, '..');
 
 const ALLOWED = new Set(['production', 'preview', 'development']);
-const targets = process.argv.slice(2).filter((t) => ALLOWED.has(t));
+const args = process.argv.slice(2);
+const projectArg = args
+  .find((a) => a.startsWith('--project='))
+  ?.split('=')[1];
+const targets = args.filter((t) => ALLOWED.has(t));
 if (targets.length === 0) {
   console.error(
-    'Usage: node scripts/push-env.mjs <production|preview|development> [...more]',
+    'Usage: node scripts/push-env.mjs [--project=name] <production|preview|development> [...more]',
   );
   process.exit(1);
 }
@@ -43,13 +48,12 @@ const value = match[1].trim();
 const repoJson = JSON.parse(
   await readFile(resolve(root, '.vercel', 'repo.json'), 'utf8'),
 );
-const project = repoJson.projects?.[0];
-if (!project?.id) {
+const linkedProject = repoJson.projects?.[0];
+if (!linkedProject?.id) {
   console.error('No linked project found in .vercel/repo.json');
   process.exit(1);
 }
-const projectId = project.id;
-const teamId = project.orgId;
+const teamId = linkedProject.orgId;
 
 const authPath =
   process.env.APPDATA && `${process.env.APPDATA}\\com.vercel.cli\\Data\\auth.json`;
@@ -64,7 +68,29 @@ if (!token) {
   process.exit(1);
 }
 
-const teamQuery = teamId ? `?teamId=${encodeURIComponent(teamId)}&upsert=true` : '?upsert=true';
+let projectId = linkedProject.id;
+let projectName = linkedProject.name;
+if (projectArg && projectArg !== linkedProject.name) {
+  const teamQ = teamId ? `?teamId=${encodeURIComponent(teamId)}` : '';
+  const lookup = await fetch(
+    `https://api.vercel.com/v9/projects/${encodeURIComponent(projectArg)}${teamQ}`,
+    { headers: { Authorization: `Bearer ${token}` } },
+  );
+  if (!lookup.ok) {
+    console.error(
+      `Could not find project "${projectArg}": HTTP ${lookup.status}`,
+    );
+    console.error(await lookup.text());
+    process.exit(1);
+  }
+  const proj = await lookup.json();
+  projectId = proj.id;
+  projectName = proj.name;
+}
+
+const teamQuery = teamId
+  ? `?teamId=${encodeURIComponent(teamId)}&upsert=true`
+  : '?upsert=true';
 const url = `https://api.vercel.com/v10/projects/${projectId}/env${teamQuery}`;
 
 const body = {
@@ -98,5 +124,5 @@ if (!res.ok) {
 }
 
 console.log(
-  `Set DATABASE_URL on ${targets.join(', ')} for project ${project.name}.`,
+  `Set DATABASE_URL on ${targets.join(', ')} for project ${projectName}.`,
 );

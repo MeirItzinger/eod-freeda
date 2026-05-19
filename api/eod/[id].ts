@@ -1,6 +1,6 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
-import { getSql } from '../../lib/db';
-import { validateEodInput } from '../../lib/validation';
+import { getSql } from '../../lib/db.js';
+import { validateEodInput } from '../../lib/validation.js';
 
 export default async function handler(
   req: VercelRequest,

@@ -1,6 +1,6 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
-import { getSql } from '../../lib/db';
-import { validateEodInput } from '../../lib/validation';
+import { getSql } from '../../lib/db.js';
+import { validateEodInput } from '../../lib/validation.js';
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
