@@ -1,0 +1,18 @@
+type Props = {
+  label?: string;
+};
+
+export function Spinner({ label = 'Loading…' }: Props) {
+  return (
+    <div
+      className="flex items-center gap-3 text-sm text-slate-500"
+      role="status"
+    >
+      <span
+        className="h-4 w-4 animate-spin rounded-full border-2 border-slate-300 border-t-indigo-500"
+        aria-hidden="true"
+      />
+      <span>{label}</span>
+    </div>
+  );
+}
